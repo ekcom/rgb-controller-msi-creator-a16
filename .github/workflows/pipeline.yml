@@ -78,25 +78,10 @@ jobs:
       uses: Swatinem/rust-cache@v2
 
     - name: Build
-      id: build
-      shell: bash
-      run: |
-        set -euo pipefail
-        TARGET_TRIPLE=$(rustc -vV | awk '/^host: / { print $2 }' | tr -d '\r')
-        EXECUTABLE=$(cargo build ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }} --message-format=json-render-diagnostics \
-          | jq -r 'select(.reason == "compiler-artifact" and (.target.kind | index("bin")) and .executable != null) | .executable' \
-          | tr -d '\r')
-
-        if [ -z "$TARGET_TRIPLE" ] || [ -z "$EXECUTABLE" ] || [ "$(printf '%s\n' "$EXECUTABLE" | wc -l)" -ne 1 ]; then
-          echo "::error::Expected exactly one target triple and built executable (got triple='$TARGET_TRIPLE', executable='$EXECUTABLE')"
-          exit 1
-        fi
-
-        echo "target-triple=$TARGET_TRIPLE" >> "$GITHUB_OUTPUT"
-        echo "executable=$EXECUTABLE" >> "$GITHUB_OUTPUT"
+      run: cargo build ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
 
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
       with:
-        name: rgb-controller-msi-creator-a16-${{ steps.build.outputs.target-triple }}-${{ matrix.BUILD_TARGET }}
-        path: ${{ steps.build.outputs.executable }}
+        name: rgb-controller-msi-creator-a16-${{ runner.os }}-${{ runner.arch }}-${{ matrix.BUILD_TARGET }}
+        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ runner.os == 'Windows' && '.exe' || '' }}
