@@ -88,7 +88,7 @@ main.rs (binary)
 | Module | Responsibility |
 |--------|---------------|
 | `protocol.rs` | Constants only. USB IDs, timing delays, effect IDs, color palettes, key bitmasks. Zero logic. |
-| `transport.rs` | `HidControlTransport` trait (set_idle, set_report, get_report, sleep). `NusbTransport` for real hardware. `MockTransport` for recording. |
+| `transport/` | `HidControlTransport` trait (`set_idle`, `set_report`, `get_report`, `sleep`). `NusbTransport` (Linux/macOS via `nusb`). `WindowsHidTransport` (Windows native `HidUsb` via `windows-sys`; isolates all `unsafe` Win32 FFI in `windows.rs`). `MockTransport` for recording. |
 | `driver.rs` | All protocol logic. Session lifecycle (init, profile switch, flash, discard). 12 lighting modes. Per-key customize. Music mode. Packet builders. |
 | `args.rs` | CLI parsing. Color parsing (`#RRGGBB`, `R,G,B`, named colors). Speed/direction wrappers. |
 | `commands.rs` | Maps CLI subcommands → driver calls. Preset system. `run_command()` dispatch. |

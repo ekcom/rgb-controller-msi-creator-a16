@@ -1,3 +1,14 @@
+//! Native Windows HID (`HidUsb` / `hid.dll`) transport and feature-report validation.
+//!
+//! # Why `unsafe` is used here
+//! Rust's standard library has no safe Win32 HID API. Talking to Windows' built-in
+//! `HidUsb` driver (without replacing the driver) requires calling C Win32 functions
+//! (`hid.dll`, `cfgmgr32.dll`, `kernel32.dll`) through `windows-sys`, and every foreign
+//! C call in Rust is `unsafe`. Using `windows-sys` directly avoids adding a C-based
+//! wrapper dependency (such as `hidapi`) and keeps all `unsafe` code isolated to this
+//! module behind RAII guards (`OwnedHandle`, `PreparsedDataGuard`) and `// SAFETY:`
+//! comments.
+
 use super::TransportError;
 
 fn validate_feature_report_w_value(
