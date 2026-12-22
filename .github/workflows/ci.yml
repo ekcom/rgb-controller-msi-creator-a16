@@ -22,12 +22,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      # on PR, run Linux only, unless WIndows files touched
+      # otherwise, run Windows and Linux
+      os-matrix: ${{ steps.filter.outputs.os-matrix }}
+      # run release on non-PR only
+      # always run dev
+      profile-matrix: ${{ steps.filter.outputs.profile-matrix }}
+    steps:
+    - uses: actions/checkout@v7
+      if: github.event_name == 'pull_request'
+      with:
+        fetch-depth: 0
+
+    - name: Determine CI matrix
+      id: filter
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        if [ "$EVENT_NAME" != "pull_request" ]; then
+          echo 'os-matrix=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+          echo 'profile-matrix=["dev","release"]' >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        echo 'profile-matrix=["dev"]' >> "$GITHUB_OUTPUT"
+        CHANGED=$(git diff --name-only "$BASE_SHA...HEAD")
+        echo "::group::Changed files"
+        printf '%s\n' "$CHANGED"
+        echo "::endgroup::"
+
+        if printf '%s\n' "$CHANGED" | grep -qE '^(src/hid/transport/(windows|mod)\.rs|src/hid/protocol\.rs|src/main\.rs|Cargo\.(toml|lock)|\.github/workflows/ci\.yml)$'; then
+          echo 'os-matrix=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+        else
+          echo 'os-matrix=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+        fi
+
   lint:
+    needs: setup
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: ${{ fromJSON(needs.setup.outputs.os-matrix) }}
     steps:
     - uses: actions/checkout@v7
 
@@ -43,36 +84,33 @@ jobs:
       run: cargo clippy ${{ env.VERBOSE_FLAG }}-- -D warnings
 
   test:
+    needs: setup
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-24.04, windows-latest]
-        BUILD_TARGET: [dev, release]
+        os: ${{ fromJSON(needs.setup.outputs.os-matrix) }}
     steps:
     - uses: actions/checkout@v7
 
     - name: Setup Rust Cache
       uses: Swatinem/rust-cache@v2
 
-    - name: Run tests
-      run: cargo test ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
+    - name: Run tests (dev)
+      run: cargo test ${{ env.VERBOSE_FLAG }}--profile dev
+
+    - name: Run tests (release)
+      if: github.event_name != 'pull_request'
+      run: cargo test ${{ env.VERBOSE_FLAG }}--profile release
 
   build:
-    needs: [lint, test]
+    needs: [setup, lint, test]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
-        BUILD_TARGET: [dev, release]
-        include:
-          - os: ubuntu-24.04
-            target-triple: x86_64-unknown-linux-gnu
-            bin-ext: ""
-          - os: windows-latest
-            target-triple: x86_64-pc-windows-msvc
-            bin-ext: ".exe"
+        os: ${{ fromJSON(needs.setup.outputs.os-matrix) }}
+        BUILD_TARGET: ${{ fromJSON(needs.setup.outputs.profile-matrix) }}
     steps:
     - uses: actions/checkout@v7
 
@@ -85,5 +123,5 @@ jobs:
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
       with:
-        name: rgb-controller-msi-creator-a16-${{ matrix.target-triple }}-${{ matrix.BUILD_TARGET }}
-        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.bin-ext }}
+        name: rgb-controller-msi-creator-a16-${{ matrix.os == 'windows-latest' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}-${{ matrix.BUILD_TARGET }}
+        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.os == 'windows-latest' && '.exe' || '' }}
