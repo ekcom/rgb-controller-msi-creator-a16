@@ -45,7 +45,7 @@ jobs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         if [ "$EVENT_NAME" != "pull_request" ]; then
-          echo 'os-matrix=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+          echo 'os-matrix=["ubuntu-24.04","windows-2025"]' >> "$GITHUB_OUTPUT"
           echo 'profile-matrix=["dev","release"]' >> "$GITHUB_OUTPUT"
           exit 0
         fi
@@ -57,7 +57,7 @@ jobs:
         echo "::endgroup::"
 
         if printf '%s\n' "$CHANGED" | grep -qE '^(src/hid/transport/(windows|mod)\.rs|src/hid/protocol\.rs|src/main\.rs|Cargo\.(toml|lock)|\.github/workflows/ci\.yml)$'; then
-          echo 'os-matrix=["ubuntu-24.04","windows-latest"]' >> "$GITHUB_OUTPUT"
+          echo 'os-matrix=["ubuntu-24.04","windows-2025"]' >> "$GITHUB_OUTPUT"
         else
           echo 'os-matrix=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
         fi
@@ -123,5 +123,5 @@ jobs:
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
       with:
-        name: rgb-controller-msi-creator-a16-${{ matrix.os == 'windows-latest' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}-${{ matrix.BUILD_TARGET }}
-        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.os == 'windows-latest' && '.exe' || '' }}
+        name: rgb-controller-msi-creator-a16-${{ matrix.os == 'windows-2025' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}-${{ matrix.BUILD_TARGET }}
+        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.os == 'windows-2025' && '.exe' || '' }}
