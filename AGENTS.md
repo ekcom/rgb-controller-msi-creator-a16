@@ -26,8 +26,11 @@ Userspace USB HID driver and CLI for the **MSI Creator A16 AI+** laptop's per-ke
 │   │   ├── driver.rs               # MsiKeyboardDriver<T: HidControlTransport> — high-level API
 │   │   │                           #   (lighting effects, session lifecycle, per-key customize,
 │   │   │                           #   music mode) + pure packet builder functions
-│   │   └── transport.rs            # HidControlTransport trait + NusbTransport (real USB)
-│   │                               #   + MockTransport (recording transport for tests/dry-run)
+│   │   └── transport/              # HidControlTransport trait + platform backends
+│   │       ├── mod.rs              # Shared trait, TransportError, re-exports
+│   │       ├── nusb.rs             # NusbTransport (Linux/macOS via nusb)
+│   │       ├── windows.rs          # WindowsHidTransport (native HidUsb via windows-sys)
+│   │       └── mock.rs             # MockTransport & RecordedOperation (tests/dry-run)
 │   │
 │   └── cli/                        # CLI layer (binary-only, not part of library)
 │       ├── mod.rs                  # Module declarations
