@@ -19,7 +19,11 @@ env:
 
 jobs:
   lint:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
     steps:
     - uses: actions/checkout@v7
 
@@ -27,16 +31,20 @@ jobs:
       uses: Swatinem/rust-cache@v2
 
     - name: Check formatting
+      # os-independent: run once
+      if: matrix.os == 'ubuntu-24.04'
       run: cargo fmt --all -- --check
 
     - name: Run Clippy
       run: cargo clippy ${{ env.VERBOSE_FLAG }}-- -D warnings
 
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: true
       matrix:
-        BUILD_TARGET: [dev]
+        os: [ubuntu-24.04, windows-latest]
+        BUILD_TARGET: [dev, release]
     steps:
     - uses: actions/checkout@v7
 
@@ -47,10 +55,20 @@ jobs:
       run: cargo test ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
 
   build:
-    runs-on: ubuntu-24.04
+    needs: [lint, test]
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        BUILD_TARGET: [dev]
+        os: [ubuntu-24.04, windows-latest]
+        BUILD_TARGET: [dev, release]
+        include:
+          - os: ubuntu-24.04
+            target-triple: x86_64-unknown-linux-gnu
+            bin-ext: ""
+          - os: windows-latest
+            target-triple: x86_64-pc-windows-msvc
+            bin-ext: ".exe"
     steps:
     - uses: actions/checkout@v7
 
@@ -60,17 +78,8 @@ jobs:
     - name: Build
       run: cargo build ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
 
-    - name: Determine target directory for build
-      id: target-dir
-      run: |
-        if [ "${{ matrix.BUILD_TARGET }}" = "dev" ]; then
-          echo "dir=debug" >> $GITHUB_OUTPUT
-        else
-          echo "dir=${{ matrix.BUILD_TARGET }}" >> $GITHUB_OUTPUT
-        fi
-
     - name: Upload build artifact
       uses: actions/upload-artifact@v7
       with:
-        name: rgb-controller-msi-creator-a16-${{ matrix.BUILD_TARGET }}
-        path: target/${{ steps.target-dir.outputs.dir }}/rgb-controller-msi-creator-a16
+        name: rgb-controller-msi-creator-a16-${{ matrix.target-triple }}-${{ matrix.BUILD_TARGET }}
+        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.bin-ext }}
