@@ -17,6 +17,10 @@ env:
   CARGO_TERM_COLOR: always
   VERBOSE_FLAG: ${{ inputs.verbose == true && '--verbose ' || '' }}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ${{ matrix.os }}
