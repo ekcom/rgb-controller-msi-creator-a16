@@ -326,6 +326,7 @@ dependencies = [
  "nusb",
  "serde",
  "thiserror",
+ "windows-sys",
 ]
 
 [[package]]

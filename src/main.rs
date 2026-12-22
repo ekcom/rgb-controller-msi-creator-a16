@@ -3,9 +3,23 @@ mod cli;
 use std::process::ExitCode;
 
 use clap::Parser;
-use cli::{run_command, Cli};
+use cli::{run_command, Cli, Commands};
 use rgb_controller_msi_creator_a16::driver::MsiKeyboardDriver;
-use rgb_controller_msi_creator_a16::transport::{MockTransport, NusbTransport};
+#[cfg(not(target_os = "windows"))]
+use rgb_controller_msi_creator_a16::transport::NusbTransport;
+#[cfg(target_os = "windows")]
+use rgb_controller_msi_creator_a16::transport::WindowsHidTransport;
+use rgb_controller_msi_creator_a16::transport::{HidControlTransport, MockTransport};
+
+fn execute_with_transport<T: HidControlTransport>(transport: T, command: &Commands) -> ExitCode {
+    let mut driver = MsiKeyboardDriver::new(transport);
+    if let Err(e) = run_command(&mut driver, command) {
+        eprintln!("USB communication error while executing '{command}': {e}");
+        return ExitCode::FAILURE;
+    }
+    println!("Successfully executed command '{command}' on MSI RGB Keyboard (0x1462:0x1565).");
+    ExitCode::SUCCESS
+}
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -31,22 +45,13 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    match NusbTransport::open() {
-        Ok(transport) => {
-            let mut driver = MsiKeyboardDriver::new(transport);
-            if let Err(e) = run_command(&mut driver, &cli.command) {
-                eprintln!(
-                    "USB communication error while executing '{}': {e}",
-                    cli.command
-                );
-                return ExitCode::FAILURE;
-            }
-            println!(
-                "Successfully executed command '{}' on MSI RGB Keyboard (0x1462:0x1565).",
-                cli.command
-            );
-            ExitCode::SUCCESS
-        }
+    #[cfg(target_os = "windows")]
+    let open_result = WindowsHidTransport::open();
+    #[cfg(not(target_os = "windows"))]
+    let open_result = NusbTransport::open();
+
+    match open_result {
+        Ok(transport) => execute_with_transport(transport, &cli.command),
         Err(e) => {
             eprintln!("Failed to open USB device: {e}");
             eprintln!("Tip: Pass `--dry-run` to test command payload generation without hardware.");
