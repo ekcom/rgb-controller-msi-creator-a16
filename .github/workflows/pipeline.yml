@@ -81,7 +81,17 @@ jobs:
       run: cargo build ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
 
     - name: Upload build artifact
+      if: runner.os != 'Windows' || matrix.BUILD_TARGET != 'dev'
       uses: actions/upload-artifact@v7
       with:
         name: rgb-controller-msi-creator-a16-${{ runner.os }}-${{ runner.arch }}-${{ matrix.BUILD_TARGET }}
         path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ runner.os == 'Windows' && '.exe' || '' }}
+
+    - name: Upload build artifact (Windows dev with symbols)
+      if: runner.os == 'Windows' && matrix.BUILD_TARGET == 'dev'
+      uses: actions/upload-artifact@v7
+      with:
+        name: rgb-controller-msi-creator-a16-${{ runner.os }}-${{ runner.arch }}-${{ matrix.BUILD_TARGET }}
+        path: |
+          target/debug/rgb-controller-msi-creator-a16.exe
+          target/debug/rgb_controller_msi_creator_a16.pdb
