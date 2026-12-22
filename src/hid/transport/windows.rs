@@ -169,7 +169,7 @@ mod native {
                     buf.len() as u32,
                 )
             };
-            if ok == 0 {
+            if !ok {
                 return Err(TransportError::HidError(format!(
                     "HidD_SetFeature(wValue=0x{w_value:04x}) failed: {}",
                     io::Error::last_os_error()
@@ -194,7 +194,7 @@ mod native {
                     buf.len() as u32,
                 )
             };
-            if ok == 0 {
+            if !ok {
                 return Err(TransportError::HidError(format!(
                     "HidD_GetFeature(wValue=0x{w_value:04x}, length={requested}) failed: {}",
                     io::Error::last_os_error()
@@ -305,7 +305,7 @@ mod native {
         attrs.Size = mem::size_of::<HIDD_ATTRIBUTES>() as u32;
         // SAFETY: `handle` is open and `attrs.Size` is initialized.
         let ok = unsafe { HidD_GetAttributes(handle, &mut attrs) };
-        if ok == 0 {
+        if !ok {
             None
         } else {
             Some((attrs.VendorID, attrs.ProductID))
@@ -317,7 +317,7 @@ mod native {
         let mut preparsed: PHIDP_PREPARSED_DATA = unsafe { mem::zeroed() };
         // SAFETY: `handle` is open and `preparsed` receives an allocated opaque pointer on success.
         let ok = unsafe { HidD_GetPreparsedData(handle, &mut preparsed) };
-        if ok == 0 {
+        if !ok {
             return None;
         }
         let guard = PreparsedDataGuard(preparsed);
