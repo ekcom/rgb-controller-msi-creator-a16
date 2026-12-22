@@ -1,0 +1,87 @@
+name: Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      os-matrix:
+        description: "JSON array of runner OS labels"
+        type: string
+        required: false
+        default: '["ubuntu-24.04"]'
+      run-release:
+        description: "Run release tests and build release artifacts"
+        type: boolean
+        required: false
+        default: false
+      verbose:
+        description: "Run cargo commands with verbose output"
+        type: boolean
+        required: false
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+  VERBOSE_FLAG: ${{ inputs.verbose && '--verbose ' || '' }}
+
+jobs:
+  lint:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: ${{ fromJSON(inputs.os-matrix) }}
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Rust Cache
+      uses: Swatinem/rust-cache@v2
+
+    - name: Check formatting
+      # os-independent: run once
+      if: matrix.os == 'ubuntu-24.04'
+      run: cargo fmt --all -- --check
+
+    - name: Run Clippy
+      run: cargo clippy ${{ env.VERBOSE_FLAG }}-- -D warnings
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        os: ${{ fromJSON(inputs.os-matrix) }}
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup Rust Cache
+      uses: Swatinem/rust-cache@v2
+
+    - name: Run tests (dev)
+      run: cargo test ${{ env.VERBOSE_FLAG }}--profile dev
+
+    - name: Run tests (release)
+      if: inputs.run-release
+      run: cargo test ${{ env.VERBOSE_FLAG }}--profile release
+
+  build:
+    needs: [lint, test]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os-matrix) }}
+        BUILD_TARGET: ${{ fromJSON(inputs.run-release && '["dev","release"]' || '["dev"]') }}
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Load cache
+      uses: Swatinem/rust-cache@v2
+
+    - name: Build
+      run: cargo build ${{ env.VERBOSE_FLAG }}--profile ${{ matrix.BUILD_TARGET }}
+
+    - name: Upload build artifact
+      uses: actions/upload-artifact@v7
+      with:
+        name: rgb-controller-msi-creator-a16-${{ matrix.os == 'windows-2025' && 'x86_64-pc-windows-msvc' || 'x86_64-unknown-linux-gnu' }}-${{ matrix.BUILD_TARGET }}
+        path: target/${{ matrix.BUILD_TARGET == 'dev' && 'debug' || matrix.BUILD_TARGET }}/rgb-controller-msi-creator-a16${{ matrix.os == 'windows-2025' && '.exe' || '' }}

@@ -1,0 +1,24 @@
+name: Main
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      verbose:
+        description: "Run cargo commands with verbose output"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  main:
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      os-matrix: '["ubuntu-24.04","windows-2025"]'
+      run-release: true
+      verbose: ${{ inputs.verbose == true }}
